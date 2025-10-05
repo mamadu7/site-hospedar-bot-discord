@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bot Monitor</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+  <style>
+    :root {
+      --bg: #0d0d0d;
+      --panel: #1c1c1e;
+      --text: #f1f1f1;
+      --accent: #00aaff;
+      --hover: #0088cc;
+      --border: #333;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+    }
+
+    .sidebar {
+      width: 220px;
+      background: var(--panel);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sidebar h2 {
+      font-size: 1.4em;
+      margin-bottom: 20px;
+    }
+
+    .sidebar a {
+      text-decoration: none;
+      background: var(--accent);
+      color: white;
+      padding: 10px 15px;
+      border-radius: 6px;
+      text-align: center;
+      transition: background 0.3s;
+    }
+
+    .sidebar a:hover {
+      background: var(--hover);
+    }
+
+    .main {
+      flex: 1;
+      padding: 40px;
+      overflow-y: auto;
+    }
+
+    form#uploadForm {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .upload-box {
+      border: 2px dashed var(--accent);
+      background: var(--panel);
+      border-radius: 16px;
+      padding: 50px;
+      text-align: center;
+      transition: background 0.3s;
+      cursor: pointer;
+      max-width: 600px;
+      width: 100%;
+    }
+
+    .upload-box.dragover {
+      background: rgba(0, 170, 255, 0.1);
+    }
+
+    .upload-box input[type="file"] {
+      display: none;
+    }
+
+    .upload-box p {
+      margin: 0;
+      color: #aaa;
+      font-size: 0.9em;
+    }
+
+    .upload-box .icon {
+      font-size: 48px;
+      margin-bottom: 10px;
+      color: var(--accent);
+    }
+
+    .bot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+    }
+
+    .bot-card {
+      background: var(--panel);
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    .bot-card .bot-icon {
+      font-size: 40px;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .bot-card h3 {
+      margin: 10px 0;
+      font-size: 1.2em;
+    }
+
+    .bot-card a {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 8px 16px;
+      background: var(--accent);
+      color: white;
+      border-radius: 5px;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    .notification {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #2ecc71;
+      padding: 15px 20px;
+      border-radius: 8px;
+      font-weight: bold;
+      display: none;
+      z-index: 1000;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="sidebar">
+    <h2>Monitor</h2>
+    <a href="/">Dashboard</a>
+    <a href="#upload">Enviar Bot</a>
+  </div>
+
+  <div class="main">
+    <form id="uploadForm" action="/upload" method="POST" enctype="multipart/form-data">
+      <label class="upload-box" id="drop-area">
+        <div class="icon"><i class="fas fa-upload"></i></div>
+        <strong>Arraste seu bot aqui ou clique para selecionar</strong>
+        <p>.zip com projeto ou .js simples</p>
+        <input type="file" name="botFile" id="fileInput" accept=".js,.zip" required />
+      </label>
+    </form>
+
+    <h2>Bots no Painel</h2>
+    <div class="bot-grid" id="bots-grid"></div>
+  </div>
+
+  <div class="notification" id="notification">✅ Bot enviado com sucesso!</div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const botsGrid = document.getElementById('bots-grid');
+    const notification = document.getElementById('notification');
+    const dropArea = document.getElementById('drop-area');
+    const fileInput = document.getElementById('fileInput');
+    const uploadForm = document.getElementById('uploadForm');
+
+    socket.on('initial_bots', (bots) => {
+      botsGrid.innerHTML = '';
+      bots.forEach(bot => {
+        const card = document.createElement('div');
+        card.className = 'bot-card';
+        card.innerHTML = `
+          <div class="bot-icon"><i class="fas fa-robot"></i></div>
+          <h3>${bot.name}</h3>
+          <a href="/bot/${bot.name}">Ver Detalhes</a>
+        `;
+        botsGrid.appendChild(card);
+      });
+    });
+
+    if (window.location.search.includes('enviado=1')) {
+      notification.style.display = 'block';
+      setTimeout(() => notification.style.display = 'none', 5000);
+    }
+
+    dropArea.addEventListener('click', () => fileInput.click());
+
+    dropArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropArea.classList.add('dragover');
+    });
+
+    dropArea.addEventListener('dragleave', () => {
+      dropArea.classList.remove('dragover');
+    });
+
+    dropArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropArea.classList.remove('dragover');
+      fileInput.files = e.dataTransfer.files;
+      uploadForm.submit();
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) {
+        uploadForm.submit();
+      }
+    });
+  </script>
+</body>
+</html>
